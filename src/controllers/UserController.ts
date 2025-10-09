@@ -258,4 +258,121 @@ export class UserController {
       }
     }
   }
+
+  async getAllNotifications(req: Request, res: Response): Promise<void> {
+    try {
+      const notifications = await BirthdayNotificationModel.findAll({
+        include: [
+          {
+            model: UserModel,
+            as: 'user',
+            attributes: ['id', 'firstName', 'lastName', 'timezone'],
+          },
+        ],
+        order: [['scheduledDate', 'DESC']],
+      });
+
+      res.json({
+        success: true,
+        data: notifications,
+        count: notifications.length,
+      });
+    } catch (error) {
+      console.error('Error getting all notifications:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get notifications',
+      });
+    }
+  }
+
+  async getNotificationsByStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const { status } = req.params;
+      
+      // Validate status
+      const validStatuses = ['pending', 'sent', 'failed', 'retrying'];
+      if (!validStatuses.includes(status)) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid status. Must be one of: pending, sent, failed, retrying',
+        });
+        return;
+      }
+
+      const notifications = await BirthdayNotificationModel.findAll({
+        where: { status },
+        include: [
+          {
+            model: UserModel,
+            as: 'user',
+            attributes: ['id', 'firstName', 'lastName', 'timezone'],
+          },
+        ],
+        order: [['scheduledDate', 'DESC']],
+      });
+
+      res.json({
+        success: true,
+        data: notifications,
+        count: notifications.length,
+        status,
+      });
+    } catch (error) {
+      console.error('Error getting notifications by status:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to get notifications by status',
+      });
+    }
+  }
+
+  async updateNotificationStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { status, errorMessage } = req.body;
+
+      // Validate status
+      const validStatuses = ['pending', 'sent', 'failed', 'retrying'];
+      if (!validStatuses.includes(status)) {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid status. Must be one of: pending, sent, failed, retrying',
+        });
+        return;
+      }
+
+      const notification = await BirthdayNotificationModel.findByPk(id);
+      if (!notification) {
+        res.status(404).json({
+          success: false,
+          message: 'Notification not found',
+        });
+        return;
+      }
+
+      // Update notification
+      const updateData: any = { status };
+      if (status === 'sent') {
+        updateData.sentAt = new Date();
+        updateData.errorMessage = null;
+      } else if (status === 'failed' && errorMessage) {
+        updateData.errorMessage = errorMessage;
+      }
+
+      await notification.update(updateData);
+
+      res.json({
+        success: true,
+        message: 'Notification status updated successfully',
+        data: notification,
+      });
+    } catch (error) {
+      console.error('Error updating notification status:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to update notification status',
+      });
+    }
+  }
 }

@@ -61,6 +61,11 @@ export class App {
       validateParams(userIdSchema),
       this.userController.getUser.bind(this.userController)
     );
+
+    // Notification routes
+    this.app.get('/notifications', this.userController.getAllNotifications.bind(this.userController));
+    this.app.get('/notifications/status/:status', this.userController.getNotificationsByStatus.bind(this.userController));
+    this.app.put('/notifications/:id/status', this.userController.updateNotificationStatus.bind(this.userController));
   }
 
   private initializeErrorHandling(): void {
